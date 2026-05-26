@@ -1,0 +1,648 @@
+{% extends "matches/live_base.html" %}
+{% block title %}Live: {{ match.title }}{% endblock %}
+
+{% block content %}
+<style>
+  .analytics-card-shell {
+    background: rgba(2, 6, 23, 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    padding: 12px;
+  }
+
+  .analytics-flash {
+    animation: analyticsPulse 1.2s ease;
+  }
+
+  @keyframes analyticsPulse {
+    0% {
+      border-color: rgba(52, 211, 153, 0.95);
+      box-shadow: 0 0 0 rgba(52, 211, 153, 0);
+    }
+    45% {
+      border-color: rgba(52, 211, 153, 1);
+      box-shadow: 0 0 22px rgba(52, 211, 153, 0.45);
+    }
+    100% {
+      border-color: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 0 0 rgba(52, 211, 153, 0);
+    }
+  }
+</style>
+<div style="position: relative; width: 100%; height: 100vh; overflow: hidden;">
+
+  <!-- Background live stream -->
+  <div style="position: absolute; inset: 0; z-index: 0;">
+    {% if match.stream_url %}
+      <iframe
+        src="{{ match.stream_url }}"
+        title="Live Stream"
+        style="width: 100%; height: 100%; border: none;"
+        allow="autoplay; encrypted-media; picture-in-picture"
+        allowfullscreen
+        referrerpolicy="strict-origin-when-cross-origin">
+      </iframe>
+    {% else %}
+      <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: #000; color: #888;">
+        <p>Waiting for broadcast signal...</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Top-left match info -->
+  <div style="
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    z-index: 10;
+    background: rgba(0, 0, 0, 0.7);
+    color: #fff;
+    padding: 16px;
+    border-radius: 10px;
+    min-width: 260px;
+  ">
+    <h2 style="margin: 0 0 10px 0;">{{ match.title }}</h2>
+
+    {% if innings %}
+      <p style="margin: 6px 0;"><strong>Innings:</strong> {{ innings.innings_number }}</p>
+      <p style="margin: 6px 0;"><strong>Batting:</strong> {{ innings.batting_team.name }}</p>
+      <p style="margin: 6px 0;"><strong>Bowling:</strong> {{ innings.bowling_team.name }}</p>
+    {% else %}
+      <p style="margin: 6px 0;">No innings available yet.</p>
+    {% endif %}
+  </div>
+
+{% if active_infographic %}
+<section
+  id="live-infographic-card"
+  class="fixed bottom-8 left-1/2 z-50 w-[92%] max-w-3xl -translate-x-1/2 rounded-3xl border border-white/20 bg-slate-950/95 p-6 text-white shadow-2xl backdrop-blur"
+>
+  <div class="flex items-start justify-between gap-4">
+    <div>
+      <p class="text-xs uppercase tracking-[0.3em] text-cyan-300">
+        Khel AI Insight
+      </p>
+      <h2 class="mt-2 text-2xl font-black">
+        {{ active_infographic.player_name }}
+      </h2>
+      <p class="text-sm text-slate-300">
+        {{ active_infographic.metric_label }}
+      </p>
+    </div>
+
+    <div class="rounded-2xl bg-white px-5 py-3 text-right text-slate-950">
+      {% if active_infographic.card_data.score %}
+        <div class="text-3xl font-black">
+          {{ active_infographic.card_data.score }}
+        </div>
+        <div class="text-xs font-bold uppercase">
+          Score
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if active_infographic.card_data.card %}
+    <div class="mt-5 rounded-2xl bg-white/10 p-4">
+      <h3 class="text-xl font-bold">
+        {{ active_infographic.card_data.card.title }}
+      </h3>
+      <p class="mt-2 text-slate-200">
+        {{ active_infographic.card_data.card.insight }}
+      </p>
+      <div class="mt-3 text-sm text-slate-300">
+        {{ active_infographic.card_data.grade }}
+      </div>
+    </div>
+  {% endif %}
+
+  {% if active_infographic.card_data.cards %}
+    <div class="mt-5 grid gap-3 md:grid-cols-3">
+      {% for card in active_infographic.card_data.cards %}
+        <div class="rounded-2xl bg-white/10 p-4">
+          <div class="text-sm text-slate-300">{{ card.label }}</div>
+          <div class="text-3xl font-black">{{ card.value }}</div>
+          <div class="mt-2 text-sm">{{ card.insight }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+{% endif %}
+
+  <!-- Top-right analytics widget -->
+  <div style="
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    width: 340px;
+    z-index: 10;
+    background: rgba(0, 0, 0, 0.72);
+    color: #f3f3f3;
+    padding: 16px;
+    border-radius: 10px;
+  ">
+    <h2 style="margin-top: 0; margin-bottom: 12px;">Live Analytics</h2>
+
+    <div id="analytics-widget">
+
+      <!-- Slide 1: Current Batters -->
+      <div class="analytics-slide">
+        <h3 style="margin-top: 0;">Current Batters</h3>
+
+        {% if live_batting %}
+          <p>
+            <strong>Striker:</strong>
+            {% if live_batting.striker %}
+              {{ live_batting.striker.name }} *
+            {% else %}
+              Not set
+            {% endif %}
+          </p>
+
+          <p>
+            <strong>Non-Striker:</strong>
+            {% if live_batting.non_striker %}
+              {{ live_batting.non_striker.name }}
+            {% else %}
+              Not set
+            {% endif %}
+          </p>
+        {% else %}
+          <p>No live batting state available.</p>
+        {% endif %}
+      </div>
+
+      {% for card in analytics_cards %}
+        <div class="analytics-slide sprint-analytics-slide" style="display:none;">
+          <div class="analytics-card-shell">
+            <h3 style="margin: 0 0 4px 0;">{{ card.title }}</h3>
+            <p style="margin: 0 0 10px 0; color: #9fe7df; font-size: 12px;">{{ card.student }}</p>
+
+            {% if card.status == "error" %}
+              <p style="margin: 0; color: #fecaca;">{{ card.error }}</p>
+            {% else %}
+              {% if card.lines %}
+                <ul style="margin: 0; padding-left: 18px; line-height: 1.55;">
+                  {% for line in card.lines %}
+                    <li>{{ line }}</li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <p style="margin: 0;">No compact analytics available</p>
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+
+      <!-- Slide 2: Bowler Momentum -->
+      <div class="analytics-slide" id="manual-momentum-slide" style="display:none;">
+        <h3 style="margin-top: 0;">Bowler Momentum</h3>
+
+        {% if innings %}
+          <p>
+            <label for="momentum-bowler-select"><strong>Select Bowler</strong></label><br>
+            <select id="momentum-bowler-select" style="
+    width: 100%;
+    margin-top: 6px;
+    background-color: #0B1E40;
+    color: white;
+    border: 1px solid #d513fc;
+    padding: 6px;
+    border-radius: 6px;
+  ">
+              <option value="">-- Select bowler --</option>
+              {% for player in bowling_players %}
+                <option value="{{ player.id }}">{{ player.name }}</option>
+              {% endfor %}
+            </select>
+          </p>
+
+          <p>
+            <button 
+                type="button" 
+                id="load-momentum-btn"
+                style="
+                    background-color: #2EB4A7;
+                    color: #0B1E40;
+                    border: none;
+                    padding: 6px 10px;
+                    border-radius: 6px;
+                    cursor: pointer;
+                "
+                >
+                Load Momentum
+                </button>
+            
+            </p>
+
+          <div id="momentum-output">
+            <p>Select a bowler to load momentum.</p>
+          </div>
+        {% else %}
+          <p>No innings available yet.</p>
+        {% endif %}
+      </div>
+
+    </div>
+
+    <div style="margin-top: 16px; display: flex; gap: 12px;">
+      <button type="button" id="prev-slide-btn" style="background: #111827; color: white; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; padding: 6px 10px; cursor: pointer;">Previous</button>
+      <button type="button" id="next-slide-btn" style="background: #2EB4A7; color: #07111f; border: none; border-radius: 6px; padding: 6px 10px; cursor: pointer;">Next</button>
+    </div>
+  </div>
+
+  <!-- Bottom analytics bar -->
+  <div id="bottom-analytics-bar" style="
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    background: rgba(0, 0, 0, 0.78);
+    color: #f8fafc;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+  ">
+    <div id="bottom-analytics-content" style="
+      display: flex;
+      gap: 28px;
+      align-items: center;
+      min-height: 54px;
+      padding: 8px 18px;
+      overflow-x: auto;
+      white-space: nowrap;
+    ">
+      {% if bottom_bar_analytics %}
+        {% for card in bottom_bar_analytics %}
+          <div style="display: inline-flex; align-items: center; gap: 12px;">
+            <strong style="color: #9fe7df;">{{ card.title }}</strong>
+            {% if card.status == "error" %}
+              <span style="color: #fecaca;">Live analytics temporarily unavailable</span>
+            {% else %}
+              {% for line in card.lines %}
+                <span>{{ line }}</span>
+              {% empty %}
+                <span>Live analytics temporarily unavailable</span>
+              {% endfor %}
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <span>Live analytics temporarily unavailable</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+  let slides = [];
+  let currentSlideIndex = 0;
+  let selectedBowlerId = null;
+  let currentLastBallId = {{ last_ball_metadata.last_ball_id|default:"null" }};
+  let currentBannerSignature = null;
+
+  function refreshSlides() {
+    slides = Array.from(document.querySelectorAll(".analytics-slide"));
+    if (currentSlideIndex >= slides.length) {
+      currentSlideIndex = 0;
+    }
+  }
+
+  function showSlide(index) {
+    refreshSlides();
+    if (!slides.length) return;
+    slides.forEach((slide, i) => {
+      slide.style.display = i === index ? "block" : "none";
+    });
+  }
+
+  const prevBtn = document.getElementById("prev-slide-btn");
+  const nextBtn = document.getElementById("next-slide-btn");
+
+  if (prevBtn) {
+    prevBtn.addEventListener("click", function () {
+      refreshSlides();
+      currentSlideIndex = (currentSlideIndex - 1 + slides.length) % slides.length;
+      showSlide(currentSlideIndex);
+    });
+  }
+
+  if (nextBtn) {
+    nextBtn.addEventListener("click", function () {
+      refreshSlides();
+      currentSlideIndex = (currentSlideIndex + 1) % slides.length;
+      showSlide(currentSlideIndex);
+    });
+  }
+
+  function addFlash(element) {
+    if (!element) return;
+    element.classList.remove("analytics-flash");
+    void element.offsetWidth;
+    element.classList.add("analytics-flash");
+  }
+
+  function renderAnalyticsCard(card) {
+    const slide = document.createElement("div");
+    slide.className = "analytics-slide sprint-analytics-slide";
+    slide.style.display = "none";
+
+    const shell = document.createElement("div");
+    shell.className = "analytics-card-shell";
+
+    const title = document.createElement("h3");
+    title.style.margin = "0 0 4px 0";
+    title.textContent = card.title || "Analytics";
+    shell.appendChild(title);
+
+    const student = document.createElement("p");
+    student.style.margin = "0 0 10px 0";
+    student.style.color = "#9fe7df";
+    student.style.fontSize = "12px";
+    student.textContent = card.student || "";
+    shell.appendChild(student);
+
+    if (card.status === "error") {
+      const error = document.createElement("p");
+      error.style.margin = "0";
+      error.style.color = "#fecaca";
+      error.textContent = card.error || "Analytics temporarily unavailable";
+      shell.appendChild(error);
+    } else if (card.lines && card.lines.length) {
+      const list = document.createElement("ul");
+      list.style.margin = "0";
+      list.style.paddingLeft = "18px";
+      list.style.lineHeight = "1.55";
+      card.lines.forEach(function (line) {
+        const item = document.createElement("li");
+        item.textContent = line;
+        list.appendChild(item);
+      });
+      shell.appendChild(list);
+    } else {
+      const empty = document.createElement("p");
+      empty.style.margin = "0";
+      empty.textContent = "No compact analytics available";
+      shell.appendChild(empty);
+    }
+
+    slide.appendChild(shell);
+    return slide;
+  }
+
+  function renderSprintAnalyticsCards(cards) {
+    const widget = document.getElementById("analytics-widget");
+    const momentumSlide = document.getElementById("manual-momentum-slide");
+    if (!widget || !momentumSlide) return;
+
+    document.querySelectorAll(".sprint-analytics-slide").forEach(function (slide) {
+      slide.remove();
+    });
+
+    (cards || []).forEach(function (card) {
+      widget.insertBefore(renderAnalyticsCard(card), momentumSlide);
+    });
+
+    refreshSlides();
+    showSlide(currentSlideIndex);
+    document.querySelectorAll(".sprint-analytics-slide .analytics-card-shell").forEach(addFlash);
+  }
+
+  function renderBottomAnalytics(cards) {
+    const content = document.getElementById("bottom-analytics-content");
+    const bar = document.getElementById("bottom-analytics-bar");
+    if (!content) return;
+
+    content.innerHTML = "";
+
+    if (!cards || !cards.length) {
+      const fallback = document.createElement("span");
+      fallback.textContent = "Live analytics temporarily unavailable";
+      content.appendChild(fallback);
+      addFlash(bar);
+      return;
+    }
+
+    cards.forEach(function (card) {
+      const group = document.createElement("div");
+      group.style.display = "inline-flex";
+      group.style.alignItems = "center";
+      group.style.gap = "12px";
+
+      const title = document.createElement("strong");
+      title.style.color = "#9fe7df";
+      title.textContent = card.title || "Analytics";
+      group.appendChild(title);
+
+      if (card.status === "error") {
+        const error = document.createElement("span");
+        error.style.color = "#fecaca";
+        error.textContent = "Live analytics temporarily unavailable";
+        group.appendChild(error);
+      } else if (card.lines && card.lines.length) {
+        card.lines.forEach(function (line) {
+          const item = document.createElement("span");
+          item.textContent = line;
+          group.appendChild(item);
+        });
+      } else {
+        const empty = document.createElement("span");
+        empty.textContent = "Live analytics temporarily unavailable";
+        group.appendChild(empty);
+      }
+
+      content.appendChild(group);
+    });
+
+    addFlash(bar);
+  }
+
+  function removeLiveInfographicCard() {
+    document.getElementById("live-infographic-card")?.remove();
+    currentBannerSignature = null;
+  }
+
+  function appendText(parent, tagName, text, className) {
+    const element = document.createElement(tagName);
+    if (className) {
+      element.className = className;
+    }
+    element.textContent = text === undefined || text === null ? "" : String(text);
+    parent.appendChild(element);
+    return element;
+  }
+
+  function renderLiveInfographicCard(banner) {
+    const cardData = banner.card_data || {};
+    const nextSignature = JSON.stringify(banner);
+    if (nextSignature === currentBannerSignature) {
+      return;
+    }
+    currentBannerSignature = nextSignature;
+    removeLiveInfographicCard();
+    currentBannerSignature = nextSignature;
+
+    const section = document.createElement("section");
+    section.id = "live-infographic-card";
+    section.className = "fixed bottom-8 left-1/2 z-50 w-[92%] max-w-3xl -translate-x-1/2 rounded-3xl border border-white/20 bg-slate-950/95 p-6 text-white shadow-2xl backdrop-blur";
+
+    const header = document.createElement("div");
+    header.className = "flex items-start justify-between gap-4";
+
+    const heading = document.createElement("div");
+    appendText(heading, "p", "Khel AI Insight", "text-xs uppercase tracking-[0.3em] text-cyan-300");
+    appendText(heading, "h2", banner.player_name || "Player", "mt-2 text-2xl font-black");
+    appendText(heading, "p", banner.metric_label || banner.metric_type || "Insight", "text-sm text-slate-300");
+    header.appendChild(heading);
+
+    if (cardData.score !== undefined && cardData.score !== null && cardData.score !== "") {
+      const scoreBox = document.createElement("div");
+      scoreBox.className = "rounded-2xl bg-white px-5 py-3 text-right text-slate-950";
+      appendText(scoreBox, "div", cardData.score, "text-3xl font-black");
+      appendText(scoreBox, "div", "Score", "text-xs font-bold uppercase");
+      header.appendChild(scoreBox);
+    }
+
+    section.appendChild(header);
+
+    if (cardData.card) {
+      const insight = document.createElement("div");
+      insight.className = "mt-5 rounded-2xl bg-white/10 p-4";
+      appendText(insight, "h3", cardData.card.title || "Insight", "text-xl font-bold");
+      appendText(insight, "p", cardData.card.insight || cardData.summary || "", "mt-2 text-slate-200");
+      appendText(insight, "div", cardData.grade || "", "mt-3 text-sm text-slate-300");
+      section.appendChild(insight);
+    } else if (cardData.summary || cardData.error) {
+      const insight = document.createElement("div");
+      insight.className = "mt-5 rounded-2xl bg-white/10 p-4";
+      appendText(insight, "p", cardData.summary || cardData.error || "", "text-slate-200");
+      section.appendChild(insight);
+    }
+
+    if (Array.isArray(cardData.cards) && cardData.cards.length) {
+      const grid = document.createElement("div");
+      grid.className = "mt-5 grid gap-3 md:grid-cols-3";
+      cardData.cards.forEach(function (item) {
+        const tile = document.createElement("div");
+        tile.className = "rounded-2xl bg-white/10 p-4";
+        appendText(tile, "div", item.label || "", "text-sm text-slate-300");
+        appendText(tile, "div", item.value || "", "text-3xl font-black");
+        appendText(tile, "div", item.insight || "", "mt-2 text-sm");
+        grid.appendChild(tile);
+      });
+      section.appendChild(grid);
+    }
+
+    document.querySelector("body").appendChild(section);
+    addFlash(section);
+  }
+
+  function renderLiveInfographics(activeInfographics, activeInfographic) {
+    const banners = Array.isArray(activeInfographics) ? activeInfographics : [];
+    const banner = banners.length ? banners[0] : activeInfographic;
+
+    if (!banner) {
+      removeLiveInfographicCard();
+      return;
+    }
+
+    renderLiveInfographicCard(banner);
+  }
+
+  function pollLiveAnalytics() {
+    fetch("/api/live/{{ match.id }}/analytics/")
+      .then(function (response) {
+        return response.json();
+      })
+      .then(function (data) {
+        if (!data.ok) return;
+        renderLiveInfographics(data.active_infographics || [], data.active_infographic || null);
+
+        if (data.last_ball_id === currentLastBallId) return;
+
+        currentLastBallId = data.last_ball_id;
+        renderSprintAnalyticsCards(data.analytics_cards || []);
+        renderBottomAnalytics(data.bottom_bar_analytics || []);
+      })
+      .catch(function (error) {
+        console.error(error);
+      });
+  }
+
+  function renderMomentum(data) {
+    const output = document.getElementById("momentum-output");
+    if (!output) return;
+
+    if (data.error) {
+      output.innerHTML = `<p>${data.error}</p>`;
+      return;
+    }
+
+    output.innerHTML = `
+      <p><strong>Bowler:</strong> ${data.bowler_name}</p>
+      <p><strong>Balls Bowled:</strong> ${data.balls_bowled}</p>
+      <p><strong>Dot Balls:</strong> ${data.dot_balls}</p>
+      <p><strong>Wickets:</strong> ${data.wickets}</p>
+      <p><strong>Runs Conceded:</strong> ${data.runs_conceded}</p>
+      <p><strong>Boundary Balls:</strong> ${data.boundary_balls}</p>
+      <p><strong>Momentum Score:</strong> ${data.momentum_score}</p>
+    `;
+  }
+
+  function loadMomentum() {
+    if (!selectedBowlerId) return;
+
+    const output = document.getElementById("momentum-output");
+    if (!output) return;
+
+    output.innerHTML = "<p>Loading momentum. If the Render service is asleep, this may take some time.</p>";
+
+    fetch(`/api/innings/{{ innings.id }}/bowler/${selectedBowlerId}/momentum-proxy/`)
+      .then(async response => {
+        const data = await response.json();
+        return { ok: response.ok, data };
+      })
+      .then(({ ok, data }) => {
+        if (!ok || data.error) {
+          renderMomentum(data);
+          return;
+        }
+        renderMomentum(data);
+      })
+      .catch(error => {
+        output.innerHTML = "<p>Failed to load momentum.</p>";
+        console.error(error);
+      });
+  }
+
+  const loadBtn = document.getElementById("load-momentum-btn");
+  if (loadBtn) {
+    loadBtn.addEventListener("click", function () {
+      const select = document.getElementById("momentum-bowler-select");
+      selectedBowlerId = select ? select.value : null;
+
+      const output = document.getElementById("momentum-output");
+      if (!selectedBowlerId) {
+        if (output) {
+          output.innerHTML = "<p>Please select a bowler.</p>";
+        }
+        return;
+      }
+
+      loadMomentum();
+    });
+  }
+
+  setInterval(function () {
+    if (selectedBowlerId) {
+      loadMomentum();
+    }
+  }, 15000);
+
+  refreshSlides();
+  showSlide(currentSlideIndex);
+  setInterval(pollLiveAnalytics, 2000);
+</script>
+{% endblock %}
